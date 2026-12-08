@@ -1,0 +1,6 @@
+{
+  "name": "KosKelola — Sistem Informasi Manajemen Kos",
+  "description": "Platform manajemen operasional kos terpadu untuk Owner dan Tenant: kamar, penghuni, aktivasi akun, sewa, tagihan, verifikasi pembayaran, dan laporan kerusakan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

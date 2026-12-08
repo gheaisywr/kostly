@@ -1,0 +1,915 @@
+Aku sudah membaca rancangan dan pembahasan kalian sebelumnya. Dari keseluruhan pembahasan tersebut, aku akan menyusunnya menjadi satu dokumen acuan yang bisa kamu gunakan sebagai **master prompt untuk membangun aplikasi Sistem Informasi Manajemen Kos**.
+
+Aku juga akan mempertahankan keputusan-keputusan yang sudah kalian sepakati, bukan mengubah konsep sistemnya.
+
+Ada beberapa hal penting yang menjadi dasar rancangan:
+
+1. Sistem memiliki dua aktor, yaitu **Owner dan Tenant**.
+2. Owner mendaftarkan tenant sekaligus membuat akun aktivasi. Tenant kemudian melakukan aktivasi akunnya sendiri.
+3. Owner tetap memiliki fitur untuk mengelola akun tenant.
+4. Data kamar, data tenant, data sewa, tagihan, dan pembayaran merupakan data yang berbeda sehingga pengelolaannya tidak dicampur.
+5. Pembayaran mendukung pembayaran penuh maupun sebagian.
+6. Pembayaran transfer memerlukan bukti pembayaran dan verifikasi Owner.
+7. Pembayaran tunai dicatat langsung oleh Owner.
+8. Tenant dan Owner sama-sama terlibat dalam pengelolaan laporan kerusakan, tetapi dengan hak akses berbeda.
+
+Rancangan entitas, atribut, relasi, dan kebutuhan Use Case juga mengacu pada dokumen yang kamu lampirkan.&#x20;
+
+Pasted text.txt
+
+
+
+Berikut aku buatkan rangkuman alur dan master prompt yang bisa langsung kamu salin.
+
+# **1. Rangkuman konsep dan alur program**
+
+## **A. Gambaran umum aplikasi**
+
+**Nama sistem:** Sistem Informasi Manajemen Kos.
+
+**Tujuan aplikasi:**
+
+Membangun aplikasi berbasis digital untuk membantu pemilik kos mengelola operasional kos, mulai dari pengelolaan kamar, penghuni, penyewaan, tagihan, pembayaran, hingga laporan kerusakan.
+
+Tenant dapat menggunakan aplikasi untuk melihat informasi kamar, memantau tagihan, melakukan pembayaran, serta melaporkan kerusakan tanpa harus selalu menghubungi Owner secara langsung.
+
+## **B. Hak akses pengguna**
+
+**1. Owner (Pemilik Kos)**
+
+Administrator
+
+Owner memiliki akses untuk mengelola seluruh operasional sistem, yaitu:
+
+- Login dan logout.
+- Mengelola data kamar dan fasilitas.
+- Mengelola data penghuni.
+- Mendaftarkan tenant sekaligus membuat akun aktivasi.
+- Mengelola akun tenant.
+- Mengelola data sewa.
+- Mengelola tagihan.
+- Mengelola pembayaran, termasuk verifikasi transfer dan pencatatan pembayaran tunai.
+- Mengelola laporan kerusakan.
+- Melihat riwayat pembayaran.
+- Melihat laporan operasional.
+
+  **2. Tenant (Penghuni Kos)**
+
+  Pengguna
+
+  Tenant memiliki akses terbatas untuk mengelola informasi pribadi dan kebutuhan selama menyewa kamar, yaitu:
+- Aktivasi akun.
+- Login dan logout.
+- Mengelola profil pribadi.
+- Melihat informasi kamar.
+- Melihat tagihan.
+- Mengajukan pembayaran penuh atau sebagian.
+- Mengunggah bukti pembayaran.
+- Melihat status dan riwayat pembayaran.
+- Mengirim laporan kerusakan.
+- Melihat status penanganan kerusakan.
+
+## **C. Alur utama sistem**
+
+**1. Alur pengelolaan kamar**
+
+1. Owner login ke aplikasi.
+2. Owner membuka menu data kamar.
+3. Owner menambahkan atau mengubah data kamar.
+4. Owner mengisi nomor kamar, harga sewa, fasilitas, deskripsi, dan status kamar.
+5. Data kamar tersimpan dan informasi kamar dapat dilihat Tenant yang bersangkutan.
+
+**2. Alur pendaftaran dan aktivasi tenant**
+
+1. Owner login.
+2. Owner membuka menu data tenant.
+3. Owner mendaftarkan identitas calon penghuni.
+4. Owner membuat akun aktivasi untuk tenant tersebut.
+5. Tenant menerima informasi atau kode aktivasi.
+6. Tenant membuka aplikasi dan melakukan aktivasi akun.
+7. Tenant membuat atau menetapkan kredensial login sesuai mekanisme aktivasi.
+8. Akun menjadi aktif dan Tenant dapat login.
+
+**3. Alur pengelolaan sewa**
+
+1. Owner memilih data tenant yang sudah terdaftar.
+2. Owner memilih kamar yang akan disewa.
+3. Owner memasukkan tanggal mulai sewa, tanggal akhir sewa, dan informasi jatuh tempo.
+4. Owner menyimpan data penyewaan.
+5. Sistem menghubungkan data tenant dengan kamar melalui data sewa.
+6. Status kamar dan status sewa diperbarui sesuai kondisi.
+
+**4. Alur tagihan**
+
+1. Owner membuka menu tagihan.
+2. Owner membuat tagihan berdasarkan data sewa.
+3. Owner menentukan periode tagihan, nominal, tanggal tagihan, dan tanggal jatuh tempo.
+4. Sistem menyimpan tagihan dan menghubungkannya dengan data sewa.
+5. Tenant dapat melihat tagihan melalui akun masing-masing.
+6. Sistem memperbarui status tagihan berdasarkan pembayaran dan tanggal jatuh tempo.
+
+**5. Alur pembayaran tenant**
+
+1. Tenant login ke aplikasi.
+2. Tenant membuka menu tagihan.
+3. Tenant memilih tagihan yang ingin dibayar.
+4. Tenant memasukkan nominal pembayaran. Nominal dapat berupa pembayaran sebagian atau pelunasan.
+5. Tenant memilih metode pembayaran transfer.
+6. Tenant mengunggah bukti pembayaran.
+7. Sistem mencatat transaksi dengan status menunggu verifikasi.
+8. Owner memeriksa bukti dan nominal pembayaran.
+9. Owner menerima atau menolak pembayaran.
+10. Jika diterima, sistem memperbarui total pembayaran dan sisa tagihan.
+11. Jika pembayaran sudah memenuhi seluruh nominal tagihan, status tagihan berubah menjadi lunas.
+
+**6. Alur pembayaran tunai**
+
+1. Tenant melakukan pembayaran langsung kepada Owner.
+2. Owner membuka menu pembayaran.
+3. Owner memilih tenant dan tagihan yang dibayar.
+4. Owner memasukkan nominal pembayaran tunai.
+5. Sistem mencatat transaksi pembayaran tunai.
+6. Total pembayaran dan sisa tagihan diperbarui.
+7. Tenant dapat melihat transaksi tersebut di riwayat pembayaran.
+
+**7. Alur laporan kerusakan**
+
+1. Tenant login ke aplikasi.
+2. Tenant membuka menu laporan kerusakan.
+3. Tenant mengisi judul, deskripsi, dan foto kerusakan jika tersedia.
+4. Sistem menyimpan laporan dengan status menunggu.
+5. Owner membuka daftar laporan kerusakan.
+6. Owner memeriksa laporan dan memperbarui status menjadi diproses.
+7. Setelah kerusakan ditangani, Owner mengubah status menjadi selesai dan memberikan catatan penanganan.
+8. Tenant dapat melihat perkembangan laporan tersebut.
+
+**8. Alur laporan operasional**
+
+1. Owner membuka dashboard atau menu laporan.
+2. Sistem mengambil data kamar, tenant, sewa, tagihan, pembayaran, dan kerusakan.
+3. Sistem menyajikan ringkasan operasional.
+4. Owner dapat melihat riwayat pembayaran dan laporan operasional berdasarkan data yang tersimpan.
+
+## **D. Rancangan database awal**
+
+Berdasarkan rancangan ERD yang sudah dibahas, terdapat delapan entitas utama.
+
+| Entitas           | Fungsi                              |
+| ----------------- | ----------------------------------- |
+| AKUN              | Menyimpan kredensial login dan role |
+| OWNER             | Menyimpan profil pemilik kos        |
+| PENGHUNI          | Menyimpan identitas tenant          |
+| KAMAR             | Menyimpan data kamar dan fasilitas  |
+| SEWA              | Menyimpan transaksi penyewaan       |
+| TAGIHAN           | Menyimpan tagihan sewa              |
+| PEMBAYARAN        | Menyimpan transaksi pembayaran      |
+| LAPORAN_KERUSAKAN | Menyimpan laporan kerusakan         |
+
+Relasi utama:
+
+- AKUN – OWNER: 1:1.
+- AKUN – PENGHUNI: 1:1.
+- PENGHUNI – SEWA: 1:N.
+- KAMAR – SEWA: 1:N.
+- SEWA – TAGIHAN: 1:N.
+- TAGIHAN – PEMBAYARAN: 1:N.
+- SEWA – LAPORAN_KERUSAKAN: 1:N.
+
+Catatan penting: relasi satu kamar ke banyak data sewa digunakan untuk menyimpan riwayat penyewaan, bukan berarti satu kamar boleh ditempati beberapa tenant secara bersamaan.
+
+Untuk fasilitas, rancangan awal dapat menyimpannya sebagai informasi tekstual pada KAMAR. Apabila nantinya fasilitas perlu dikelola satu per satu, struktur database dapat dikembangkan.
+
+# **2. Master prompt untuk membangun aplikasi**
+
+Prompt berikut dirancang agar AI coding assistant atau developer memahami tujuan, aktor, modul, alur kerja, struktur database, dan aturan bisnis aplikasi sebelum mulai membuat program.
+
+# MASTER PROMPT — PEMBANGUNAN APLIKASI SISTEM INFORMASI MANAJEMEN KOS
+
+## 1. PERAN DAN TUJUAN
+
+Bertindaklah sebagai Senior Full-Stack Developer, System Analyst, UI/UX Designer, dan Database Engineer.
+
+Saya ingin membangun aplikasi **Sistem Informasi Manajemen Kos** yang digunakan oleh dua jenis pengguna, yaitu Owner (pemilik kos) dan Tenant (penghuni kos).
+
+Aplikasi ini bertujuan untuk mendigitalisasi pengelolaan operasional kos, meliputi pengelolaan kamar, penghuni, akun, penyewaan, tagihan, pembayaran, dan laporan kerusakan.
+
+Bangun aplikasi dengan struktur yang rapi, mudah digunakan, aman, responsif, dan memiliki database yang saling terintegrasi.
+
+Jangan hanya membuat tampilan statis. Semua tombol, formulir, menu, proses penyimpanan, pengubahan, penghapusan, dan transaksi harus benar-benar berfungsi.
+
+## 2. JENIS PENGGUNA DAN HAK AKSES
+
+Sistem memiliki dua role utama.
+
+### A. OWNER
+
+Owner merupakan administrator yang memiliki hak akses untuk mengelola seluruh operasional kos.
+
+Fitur Owner:
+
+1. Login dan logout.
+2. Dashboard Owner.
+3. Mengelola data kamar.
+4. Mengelola data penghuni.
+5. Mendaftarkan tenant sekaligus membuat akun aktivasi.
+6. Mengelola akun tenant.
+7. Mengelola data sewa.
+8. Mengelola tagihan.
+9. Memverifikasi pembayaran tenant.
+10. Mencatat pembayaran tunai.
+11. Mengelola laporan kerusakan.
+12. Melihat riwayat pembayaran.
+13. Melihat laporan operasional.
+
+### B. TENANT
+
+Tenant merupakan penghuni kos yang menggunakan aplikasi untuk mengakses informasi penyewaan dan melakukan transaksi.
+
+Fitur Tenant:
+
+1. Aktivasi akun.
+2. Login dan logout.
+3. Dashboard Tenant.
+4. Mengelola profil pribadi.
+5. Melihat informasi kamar.
+6. Melihat tagihan.
+7. Mengajukan pembayaran penuh atau sebagian.
+8. Mengunggah bukti pembayaran.
+9. Melihat status pembayaran.
+10. Melihat riwayat pembayaran.
+11. Mengirim laporan kerusakan.
+12. Melihat status penanganan kerusakan.
+
+Pastikan kedua role memiliki hak akses berbeda. Tenant tidak boleh mengakses halaman administrasi Owner.
+
+## 3. DETAIL MODUL DAN FITUR SISTEM
+
+### A. AUTENTIKASI DAN AKUN
+
+Buat sistem autentikasi dengan fitur:
+
+- Login menggunakan username dan password.
+- Logout.
+- Validasi username dan password.
+- Penyimpanan password dalam bentuk hash.
+- Pembatasan halaman berdasarkan role.
+- Pengelolaan status akun aktif dan nonaktif.
+- Penanganan sesi pengguna.
+
+Mekanisme akun Tenant:
+
+1. Owner mengisi data identitas tenant.
+2. Owner mendaftarkan tenant ke sistem.
+3. Sistem membuat akun aktivasi untuk tenant.
+4. Tenant mendapatkan kode atau informasi aktivasi.
+5. Tenant melakukan aktivasi melalui halaman khusus.
+6. Tenant menetapkan kredensial login sesuai mekanisme aktivasi.
+7. Setelah berhasil, akun berstatus aktif.
+8. Tenant dapat login menggunakan akun tersebut.
+
+Owner harus dapat mengelola akun tenant, termasuk melihat akun, mengubah status akun, dan melakukan pengelolaan akun lainnya.
+
+Jangan membuat tenant dapat mendaftarkan akun secara bebas tanpa persetujuan Owner.
+
+### B. MODUL DATA KAMAR
+
+Buat halaman pengelolaan kamar khusus Owner.
+
+Data yang harus tersedia:
+
+- ID kamar.
+- Nomor kamar.
+- Harga sewa.
+- Fasilitas kamar.
+- Deskripsi kamar.
+- Status kamar.
+
+Status kamar:
+
+- Kosong.
+- Terisi.
+- Perbaikan.
+
+Fitur:
+
+- Tambah kamar.
+- Lihat daftar kamar.
+- Detail kamar.
+- Edit kamar.
+- Hapus kamar dengan validasi relasi data.
+
+Informasi kamar harus dapat dilihat oleh Tenant sesuai hak aksesnya.
+
+Data fasilitas kamar harus tetap menjadi bagian dari pengelolaan data kamar, bukan digabung dengan data penghuni.
+
+### C. MODUL DATA TENANT/PENGHUNI
+
+Buat halaman khusus untuk mengelola identitas penghuni.
+
+Data tenant:
+
+- ID penghuni.
+- Nama lengkap.
+- Nomor telepon.
+- Alamat.
+- Status penghuni.
+- Relasi akun tenant.
+
+Fitur:
+
+- Tambah data tenant.
+- Lihat daftar tenant.
+- Lihat detail tenant.
+- Edit data tenant.
+- Mengelola akun tenant.
+- Melihat riwayat sewa tenant.
+
+Pendaftaran tenant dan pembuatan akun aktivasi merupakan satu proses yang saling terintegrasi.
+
+Namun, data identitas tenant dan data akun tetap disimpan sebagai data yang berbeda di database.
+
+### D. MODUL DATA SEWA
+
+Buat halaman pengelolaan penyewaan kamar.
+
+Data sewa:
+
+- ID sewa.
+- Tenant.
+- Kamar.
+- Tanggal mulai sewa.
+- Tanggal akhir sewa.
+- Tanggal jatuh tempo.
+- Status sewa.
+
+Status sewa:
+
+- Aktif.
+- Selesai.
+- Dibatalkan.
+
+Alur:
+
+1. Owner memilih tenant yang sudah terdaftar.
+2. Owner memilih kamar yang tersedia.
+3. Owner memasukkan informasi periode sewa.
+4. Owner menyimpan data sewa.
+5. Sistem menghubungkan tenant dengan kamar.
+6. Sistem memperbarui status kamar sesuai penyewaan.
+
+Pastikan satu kamar tidak dapat memiliki lebih dari satu penyewaan aktif pada waktu yang sama.
+
+Riwayat sewa sebelumnya harus tetap tersimpan dan tidak boleh tertimpa ketika tenant berganti.
+
+### E. MODUL TAGIHAN
+
+Buat halaman pengelolaan tagihan untuk Owner dan halaman tagihan untuk Tenant.
+
+Data tagihan:
+
+- ID tagihan.
+- ID sewa.
+- Periode tagihan.
+- Tanggal tagihan.
+- Tanggal jatuh tempo.
+- Nominal tagihan.
+- Status tagihan.
+
+Status tagihan:
+
+- Belum dibayar.
+- Menunggu verifikasi.
+- Lunas.
+- Terlambat.
+
+Fitur Owner:
+
+- Membuat tagihan.
+- Mengubah tagihan dengan validasi transaksi.
+- Melihat daftar tagihan.
+- Melihat detail tagihan.
+- Memantau pembayaran.
+- Melihat tagihan yang belum lunas.
+
+Fitur Tenant:
+
+- Melihat daftar tagihan.
+- Melihat detail tagihan.
+- Melihat nominal tagihan.
+- Melihat tanggal jatuh tempo.
+- Melihat sisa pembayaran.
+- Melihat status tagihan.
+
+Tagihan harus terhubung dengan data sewa, bukan hanya disimpan berdasarkan nama tenant.
+
+### F. MODUL PEMBAYARAN
+
+Modul pembayaran merupakan salah satu bagian utama sistem.
+
+Sistem harus mendukung:
+
+1. Pembayaran penuh.
+2. Pembayaran sebagian.
+3. Pembayaran melalui transfer.
+4. Pembayaran tunai.
+
+Data pembayaran:
+
+- ID pembayaran.
+- ID tagihan.
+- Tanggal pembayaran.
+- Nominal pembayaran.
+- Metode pembayaran.
+- Bukti pembayaran.
+- Status verifikasi.
+- Tanggal verifikasi.
+- Catatan verifikasi.
+
+Status verifikasi:
+
+- Menunggu.
+- Diterima.
+- Ditolak.
+
+#### Alur pembayaran transfer Tenant
+
+1. Tenant membuka halaman tagihan.
+2. Tenant memilih tagihan.
+3. Tenant memasukkan nominal pembayaran.
+4. Sistem memvalidasi nominal agar tidak melebihi sisa tagihan.
+5. Tenant mengunggah bukti transfer.
+6. Tenant mengirim pengajuan pembayaran.
+7. Sistem menyimpan transaksi dengan status menunggu verifikasi.
+8. Owner mendapatkan informasi adanya pembayaran baru.
+9. Owner memeriksa nominal dan bukti transfer.
+10. Owner menerima atau menolak pembayaran.
+11. Jika diterima, sistem menghitung ulang total pembayaran dan sisa tagihan.
+12. Jika tagihan sudah lunas, status tagihan berubah menjadi lunas.
+
+Jika pembayaran ditolak, transaksi tetap tersimpan dalam riwayat dengan status ditolak dan tidak dihitung sebagai pembayaran yang berhasil.
+
+#### Alur pembayaran tunai Owner
+
+1. Tenant membayar langsung kepada Owner.
+2. Owner membuka menu pembayaran tunai.
+3. Owner memilih tenant.
+4. Owner memilih tagihan.
+5. Owner memasukkan nominal pembayaran.
+6. Sistem memvalidasi nominal.
+7. Owner menyimpan transaksi.
+8. Sistem mencatat pembayaran tunai sebagai pembayaran yang telah diterima.
+9. Sistem memperbarui sisa tagihan.
+10. Tenant dapat melihat pembayaran tersebut dalam riwayat pembayaran.
+
+#### Aturan penting pembayaran
+
+- Satu tagihan dapat memiliki beberapa transaksi pembayaran.
+- Pembayaran sebagian diperbolehkan.
+- Total pembayaran yang dihitung hanya transaksi yang diterima.
+- Transaksi yang menunggu verifikasi tidak boleh langsung dianggap lunas.
+- Transaksi yang ditolak tidak mengurangi sisa tagihan.
+- Nominal pembayaran tidak boleh melebihi sisa tagihan.
+- Status tagihan berubah menjadi lunas ketika total pembayaran yang diterima sudah memenuhi nominal tagihan.
+- Simpan seluruh riwayat transaksi.
+- Hindari transaksi pembayaran ganda akibat pengiriman formulir berulang.
+
+### G. MODUL RIWAYAT PEMBAYARAN
+
+Owner:
+
+- Melihat seluruh transaksi pembayaran.
+- Melihat transaksi berdasarkan tenant.
+- Melihat transaksi berdasarkan periode.
+- Melihat metode pembayaran.
+- Melihat status verifikasi.
+- Melihat detail transaksi.
+
+Tenant:
+
+- Melihat riwayat pembayaran miliknya sendiri.
+- Melihat tanggal transaksi.
+- Melihat nominal pembayaran.
+- Melihat metode pembayaran.
+- Melihat status pembayaran.
+- Melihat bukti pembayaran jika tersedia.
+
+Tenant tidak boleh melihat transaksi milik tenant lainnya.
+
+### H. MODUL LAPORAN KERUSAKAN
+
+Modul ini digunakan oleh Tenant dan Owner.
+
+Data laporan:
+
+- ID laporan.
+- ID sewa.
+- Judul laporan.
+- Deskripsi kerusakan.
+- Foto kerusakan.
+- Tanggal laporan.
+- Status penanganan.
+- Catatan penanganan.
+- Tanggal selesai.
+
+Status:
+
+- Menunggu.
+- Diproses.
+- Selesai.
+
+Fitur Tenant:
+
+- Membuat laporan kerusakan.
+- Mengunggah foto kerusakan.
+- Melihat daftar laporan sendiri.
+- Melihat detail laporan.
+- Melihat status penanganan.
+
+Fitur Owner:
+
+- Melihat semua laporan.
+- Melihat detail laporan.
+- Memperbarui status.
+- Memberikan catatan penanganan.
+- Menandai laporan selesai.
+
+Semua laporan harus tetap tersimpan sebagai riwayat meskipun sudah selesai.
+
+### I. MODUL DASHBOARD OWNER
+
+Buat dashboard Owner yang menampilkan ringkasan operasional kos.
+
+Informasi yang ditampilkan:
+
+- Total kamar.
+- Jumlah kamar kosong.
+- Jumlah kamar terisi.
+- Jumlah kamar perbaikan.
+- Total tenant aktif.
+- Total tagihan.
+- Total tagihan belum lunas.
+- Total pembayaran yang telah diterima.
+- Jumlah pembayaran menunggu verifikasi.
+- Jumlah laporan kerusakan menunggu penanganan.
+
+Tambahkan ringkasan transaksi pembayaran berdasarkan periode.
+
+Semua angka harus diambil dari database, bukan angka statis.
+
+### J. MODUL DASHBOARD TENANT
+
+Buat dashboard Tenant yang sederhana dan mudah digunakan.
+
+Informasi yang ditampilkan:
+
+- Nama tenant.
+- Informasi kamar.
+- Harga sewa.
+- Status sewa.
+- Tagihan aktif.
+- Total tagihan.
+- Total pembayaran diterima.
+- Sisa tagihan.
+- Status pembayaran terakhir.
+- Ringkasan laporan kerusakan.
+
+Sediakan akses cepat ke menu pembayaran dan laporan kerusakan.
+
+## 4. STRUKTUR DATABASE
+
+Gunakan database relasional dengan rancangan delapan entitas utama berikut.
+
+### Tabel AKUN
+
+- id_akun (PK)
+- username
+- password_hash
+- role
+- status_akun
+- created_at
+
+### Tabel OWNER
+
+- id_owner (PK)
+- id_akun (FK, UNIQUE)
+- nama_owner
+- no_telepon
+- alamat
+
+### Tabel PENGHUNI
+
+- id_penghuni (PK)
+- id_akun (FK, UNIQUE)
+- nama_penghuni
+- no_telepon
+- alamat
+- status_penghuni
+
+### Tabel KAMAR
+
+- id_kamar (PK)
+- nomor_kamar
+- harga_sewa
+- fasilitas
+- deskripsi
+- status_kamar
+
+### Tabel SEWA
+
+- id_sewa (PK)
+- id_penghuni (FK)
+- id_kamar (FK)
+- tanggal_mulai
+- tanggal_akhir
+- tanggal_jatuh_tempo
+- status_sewa
+
+### Tabel TAGIHAN
+
+- id_tagihan (PK)
+- id_sewa (FK)
+- periode_tagihan
+- tanggal_tagihan
+- tanggal_jatuh_tempo
+- nominal
+- status_tagihan
+
+### Tabel PEMBAYARAN
+
+- id_pembayaran (PK)
+- id_tagihan (FK)
+- tanggal_pembayaran
+- nominal_pembayaran
+- metode_pembayaran
+- bukti_pembayaran
+- status_verifikasi
+- tanggal_verifikasi
+- catatan_verifikasi
+
+### Tabel LAPORAN_KERUSAKAN
+
+- id_laporan (PK)
+- id_sewa (FK)
+- judul_laporan
+- deskripsi
+- foto_kerusakan
+- tanggal_laporan
+- status_penanganan
+- catatan_penanganan
+- tanggal_selesai
+
+Pastikan seluruh foreign key dan relasi dibuat dengan benar.
+
+Relasi:
+
+- AKUN dengan OWNER: 1:1.
+- AKUN dengan PENGHUNI: 1:1.
+- PENGHUNI dengan SEWA: 1:N.
+- KAMAR dengan SEWA: 1:N.
+- SEWA dengan TAGIHAN: 1:N.
+- TAGIHAN dengan PEMBAYARAN: 1:N.
+- SEWA dengan LAPORAN_KERUSAKAN: 1:N.
+
+Gunakan constraint dan validasi untuk menjaga integritas data.
+
+Jika diperlukan atribut teknis tambahan seperti token aktivasi, waktu aktivasi, atau waktu pembaruan data, tambahkan secara terstruktur tanpa menghilangkan delapan entitas utama tersebut.
+
+## 5. RANCANGAN ANTARMUKA (UI/UX)
+
+Buat desain aplikasi yang modern, bersih, profesional, dan mudah dipahami.
+
+Gunakan:
+
+- Desain minimalis.
+- Navigasi yang konsisten.
+- Warna yang nyaman dilihat.
+- Tipografi yang mudah dibaca.
+- Ikon yang sesuai fungsi.
+- Tabel data yang rapi.
+- Formulir yang mudah digunakan.
+- Notifikasi keberhasilan dan kegagalan.
+- Dialog konfirmasi sebelum tindakan penting.
+- Tampilan responsif.
+
+### Navigasi Owner
+
+- Dashboard.
+- Data Kamar.
+- Data Tenant.
+- Akun Tenant.
+- Data Sewa.
+- Tagihan.
+- Pembayaran.
+- Riwayat Pembayaran.
+- Laporan Kerusakan.
+- Laporan Operasional.
+- Profil.
+- Logout.
+
+### Navigasi Tenant
+
+- Dashboard.
+- Profil Saya.
+- Informasi Kamar.
+- Tagihan.
+- Pembayaran.
+- Riwayat Pembayaran.
+- Laporan Kerusakan.
+- Logout.
+
+Pisahkan tampilan Owner dan Tenant. Jangan menampilkan menu administrasi kepada Tenant.
+
+## 6. KEAMANAN DAN VALIDASI
+
+Pastikan sistem memiliki keamanan yang memadai:
+
+1. Password wajib disimpan dalam bentuk hash.
+2. Setiap halaman harus memeriksa autentikasi.
+3. Setiap halaman harus memeriksa role pengguna.
+4. Tenant hanya dapat mengakses data miliknya sendiri.
+5. File bukti pembayaran dan foto kerusakan harus divalidasi.
+6. Batasi jenis dan ukuran file yang diunggah.
+7. Gunakan validasi pada seluruh formulir.
+8. Cegah SQL Injection.
+9. Cegah akses langsung ke data pengguna lain.
+10. Gunakan transaksi database untuk proses pembayaran.
+11. Jangan menghapus riwayat pembayaran yang sudah terjadi.
+12. Berikan konfirmasi sebelum penghapusan atau perubahan data penting.
+
+## 7. LAPORAN OPERASIONAL
+
+Sediakan laporan untuk Owner berdasarkan data aktual, antara lain:
+
+- Laporan data kamar.
+- Laporan tenant aktif.
+- Laporan penyewaan.
+- Laporan tagihan.
+- Laporan pembayaran.
+- Laporan tunggakan.
+- Laporan kerusakan.
+
+Sediakan filter periode apabila sesuai dengan jenis laporan.
+
+## 8. KETENTUAN PENGEMBANGAN
+
+Dalam membangun aplikasi:
+
+1. Gunakan arsitektur aplikasi yang terstruktur dan mudah dikembangkan.
+2. Pisahkan frontend, backend, dan database sesuai teknologi yang dipilih.
+3. Gunakan komponen UI yang dapat digunakan kembali.
+4. Buat API atau mekanisme komunikasi data yang terstruktur.
+5. Pastikan setiap modul terhubung dengan database.
+6. Hindari data dummy pada fitur yang sudah terhubung dengan database.
+7. Jangan membuat tombol yang tidak memiliki fungsi.
+8. Berikan validasi pada setiap proses CRUD.
+9. Pastikan perubahan data langsung tercermin pada halaman terkait.
+10. Pastikan seluruh proses pembayaran memiliki konsistensi data.
+11. Sediakan pesan kesalahan yang mudah dipahami pengguna.
+12. Pastikan sistem dapat dijalankan dan diuji secara lokal maupun pada lingkungan deployment.
+
+## 9. TAHAPAN PEMBANGUNAN
+
+Bangun aplikasi secara bertahap agar tidak terjadi kesalahan struktur.
+
+Tahap 1: Analisis kebutuhan dan rancangan sistem.
+
+- Konfirmasi teknologi.
+- Buat arsitektur aplikasi.
+- Buat struktur database.
+- Buat relasi antartabel.
+- Tentukan aturan bisnis.
+
+Tahap 2: Autentikasi dan manajemen akun.
+
+- Login Owner.
+- Pendaftaran Tenant.
+- Pembuatan akun aktivasi.
+- Aktivasi Tenant.
+- Login Tenant.
+- Manajemen akun.
+
+Tahap 3: Pengelolaan data utama.
+
+- Data kamar.
+- Data tenant.
+- Data sewa.
+
+Tahap 4: Pengelolaan keuangan.
+
+- Tagihan.
+- Pembayaran transfer.
+- Pembayaran tunai.
+- Verifikasi pembayaran.
+- Riwayat pembayaran.
+- Pembayaran sebagian.
+
+Tahap 5: Pengelolaan laporan.
+
+- Laporan kerusakan.
+- Pembaruan status penanganan.
+- Laporan operasional.
+
+Tahap 6: Dashboard dan UI/UX.
+
+- Dashboard Owner.
+- Dashboard Tenant.
+- Navigasi.
+- Notifikasi.
+- Responsivitas.
+
+Tahap 7: Pengujian.
+
+- Uji login dan logout.
+- Uji hak akses.
+- Uji CRUD.
+- Uji aktivasi akun.
+- Uji penyewaan.
+- Uji pembuatan tagihan.
+- Uji pembayaran sebagian.
+- Uji pembayaran penuh.
+- Uji verifikasi transfer.
+- Uji pembayaran tunai.
+- Uji laporan kerusakan.
+- Uji laporan operasional.
+- Uji integritas database.
+
+## 10. KRITERIA HASIL AKHIR
+
+Aplikasi dianggap selesai apabila:
+
+- Owner dan Tenant dapat login menggunakan role masing-masing.
+- Owner dapat mengelola seluruh data operasional kos.
+- Owner dapat mendaftarkan Tenant dan membuat akun aktivasi.
+- Tenant dapat melakukan aktivasi akun.
+- Owner dapat mengelola akun Tenant.
+- Data kamar, penghuni, sewa, tagihan, dan pembayaran saling terhubung dengan benar.
+- Tenant dapat melihat informasi kamar dan tagihannya.
+- Tenant dapat melakukan pembayaran penuh maupun sebagian.
+- Tenant dapat mengunggah bukti transfer.
+- Owner dapat memverifikasi pembayaran.
+- Owner dapat mencatat pembayaran tunai.
+- Sisa tagihan diperbarui secara otomatis.
+- Riwayat pembayaran tersimpan.
+- Tenant dapat membuat laporan kerusakan.
+- Owner dapat menangani dan memperbarui status laporan.
+- Dashboard menampilkan informasi aktual.
+- Seluruh fitur berfungsi dan tidak hanya berupa tampilan.
+
+**INSTRUKSI TERAKHIR:**
+
+Sebelum mulai menulis kode, pelajari seluruh kebutuhan sistem di atas terlebih dahulu. Jangan menghilangkan fitur yang sudah ditentukan dan jangan menggabungkan entitas database yang memiliki fungsi berbeda.
+
+Jika terdapat keputusan teknis yang belum ditentukan, tanyakan terlebih dahulu kepada saya. Jangan mengarang aturan bisnis yang belum disepakati.
+
+Mulailah dengan memberikan rancangan arsitektur, struktur folder, ERD, dan daftar halaman aplikasi. Setelah rancangan disetujui, lanjutkan pembangunan aplikasi secara bertahap sampai seluruh fitur berjalan dengan baik.
+
+Pastikan hasil akhirnya merupakan aplikasi Sistem Informasi Manajemen Kos yang benar-benar dapat digunakan, bukan sekadar prototype tampilan.
+
+# **3. Hal yang perlu diperhatikan sebelum mulai coding**
+
+Ada beberapa keputusan teknis yang belum dikunci dalam pembahasan kalian. Sebaiknya ditentukan sebelum AI mulai membuat database dan kode program.
+
+| Hal yang perlu ditentukan | Rekomendasi                                     |
+| ------------------------- | ----------------------------------------------- |
+| Platform                  | Android, web, atau keduanya                     |
+| Database                  | Relasional seperti MySQL atau PostgreSQL        |
+| Aktivasi akun             | Kode aktivasi unik yang memiliki batas waktu    |
+| Pembayaran                | Pencatatan manual, tanpa payment gateway dahulu |
+| Bukti transfer            | Upload gambar                                   |
+| Fasilitas kamar           | Disimpan sebagai data fasilitas kamar           |
+| Laporan                   | Dapat difilter berdasarkan periode              |
+| Keamanan                  | Role-based access control                       |
+
+## **4. Pertanyaan penting untuk menentukan rancangan final**
+
+Aku ingin memastikan satu hal yang cukup penting: aplikasi ini akan dibuat dalam bentuk apa?
+
+**1. Platform aplikasi**
+
+Aplikasi Android
+
+Website yang dibuka melalui browser
+
+Android dan Website
+
+**2. Teknologi yang akan digunakan**
+
+Flutter dan MySQL
+
+Laravel dan MySQL
+
+React dan Node.js
+
+Belum ditentukan, minta rekomendasi
+
+**3. Metode pembayaran**
+
+Manual (transfer dengan upload bukti dan pembayaran tunai)
+
+Payment gateway otomatis
+
+Keduanya
+
+Kirim pilihan
+
+**Saran dariku:** jangan langsung meminta AI membuat seluruh aplikasi sekaligus. Bangun dan uji per modul, terutama bagian akun, penyewaan, tagihan, dan pembayaran. Keempat bagian ini saling bergantung dan paling berpengaruh terhadap ketepatan data sistem.

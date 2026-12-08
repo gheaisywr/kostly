@@ -1,0 +1,271 @@
+{
+  "entities": {
+    "Akun": {
+      "title": "Akun",
+      "description": "Kredensial login, peran (owner/tenant), status akun, dan metadata aktivasi.",
+      "type": "object",
+      "properties": {
+        "idAkun": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "firebaseUid": { "type": "string", "maxLength": 128 },
+        "username": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "passwordHash": { "type": "string", "maxLength": 256 },
+        "role": { "type": "string", "enum": ["owner", "tenant"] },
+        "statusAkun": { "type": "string", "enum": ["belum_aktif", "aktif", "nonaktif"] },
+        "kodeAktivasi": { "type": "string", "maxLength": 64 },
+        "aktivasiKadaluarsa": { "type": "string", "format": "date-time" },
+        "tanggalAktivasi": { "type": "string", "format": "date-time" },
+        "idPenghuni": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 150 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["idAkun", "username", "passwordHash", "role", "statusAkun", "createdAt", "updatedAt"]
+    },
+    "Owner": {
+      "title": "Owner",
+      "description": "Profil pemilik atau pengelola kos.",
+      "type": "object",
+      "properties": {
+        "idOwner": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "idAkun": { "type": "string", "maxLength": 128 },
+        "firebaseUid": { "type": "string", "maxLength": 128 },
+        "namaOwner": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "noTelepon": { "type": "string", "maxLength": 30 },
+        "alamat": { "type": "string", "maxLength": 300 },
+        "email": { "type": "string", "maxLength": 150 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["idOwner", "idAkun", "firebaseUid", "namaOwner", "noTelepon", "alamat", "email", "createdAt", "updatedAt"]
+    },
+    "Penghuni": {
+      "title": "Penghuni",
+      "description": "Identitas lengkap tenant atau penghuni kos.",
+      "type": "object",
+      "properties": {
+        "idPenghuni": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "idAkun": { "type": "string", "maxLength": 128 },
+        "firebaseUid": { "type": "string", "maxLength": 128 },
+        "namaPenghuni": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "noTelepon": { "type": "string", "minLength": 5, "maxLength": 30 },
+        "alamat": { "type": "string", "minLength": 3, "maxLength": 300 },
+        "statusPenghuni": { "type": "string", "enum": ["calon", "aktif", "keluar"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["idPenghuni", "idAkun", "namaPenghuni", "noTelepon", "alamat", "statusPenghuni", "createdAt", "updatedAt"]
+    },
+    "Kamar": {
+      "title": "Kamar",
+      "description": "Data kamar kos, harga sewa, fasilitas, deskripsi, dan status ketersediaan.",
+      "type": "object",
+      "properties": {
+        "idKamar": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nomorKamar": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "hargaSewa": { "type": "number" },
+        "fasilitas": { "type": "string", "maxLength": 500 },
+        "deskripsi": { "type": "string", "maxLength": 1000 },
+        "statusKamar": { "type": "string", "enum": ["kosong", "terisi", "perbaikan"] },
+        "activeSewaId": { "type": "string", "maxLength": 128 },
+        "activePenghuniId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["idKamar", "nomorKamar", "hargaSewa", "fasilitas", "deskripsi", "statusKamar", "createdAt", "updatedAt"]
+    },
+    "Sewa": {
+      "title": "Sewa",
+      "description": "Kontrak dan riwayat penyewaan kamar oleh penghuni.",
+      "type": "object",
+      "properties": {
+        "idSewa": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "idPenghuni": { "type": "string", "maxLength": 128 },
+        "namaPenghuni": { "type": "string", "maxLength": 120 },
+        "idKamar": { "type": "string", "maxLength": 128 },
+        "nomorKamar": { "type": "string", "maxLength": 32 },
+        "hargaSewa": { "type": "number" },
+        "tanggalMulai": { "type": "string", "maxLength": 20 },
+        "tanggalAkhir": { "type": "string", "maxLength": 20 },
+        "tanggalJatuhTempo": { "type": "number" },
+        "statusSewa": { "type": "string", "enum": ["aktif", "selesai", "dibatalkan"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["idSewa", "idPenghuni", "namaPenghuni", "idKamar", "nomorKamar", "hargaSewa", "tanggalMulai", "tanggalAkhir", "tanggalJatuhTempo", "statusSewa", "createdAt", "updatedAt"]
+    },
+    "Tagihan": {
+      "title": "Tagihan",
+      "description": "Tagihan periode sewa yang terhubung dengan kontrak sewa.",
+      "type": "object",
+      "properties": {
+        "idTagihan": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "idSewa": { "type": "string", "maxLength": 128 },
+        "idPenghuni": { "type": "string", "maxLength": 128 },
+        "namaPenghuni": { "type": "string", "maxLength": 120 },
+        "idKamar": { "type": "string", "maxLength": 128 },
+        "nomorKamar": { "type": "string", "maxLength": 32 },
+        "periodeTagihan": { "type": "string", "minLength": 3, "maxLength": 40 },
+        "tanggalTagihan": { "type": "string", "maxLength": 20 },
+        "tanggalJatuhTempo": { "type": "string", "maxLength": 20 },
+        "nominal": { "type": "number" },
+        "totalDibayar": { "type": "number" },
+        "sisaTagihan": { "type": "number" },
+        "statusTagihan": { "type": "string", "enum": ["belum_dibayar", "menunggu_verifikasi", "lunas", "terlambat"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["idTagihan", "idSewa", "idPenghuni", "namaPenghuni", "idKamar", "nomorKamar", "periodeTagihan", "tanggalTagihan", "tanggalJatuhTempo", "nominal", "totalDibayar", "sisaTagihan", "statusTagihan", "createdAt", "updatedAt"]
+    },
+    "Pembayaran": {
+      "title": "Pembayaran",
+      "description": "Transaksi pembayaran penuh atau sebagian via transfer maupun tunai.",
+      "type": "object",
+      "properties": {
+        "idPembayaran": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "idTagihan": { "type": "string", "maxLength": 128 },
+        "idSewa": { "type": "string", "maxLength": 128 },
+        "idPenghuni": { "type": "string", "maxLength": 128 },
+        "namaPenghuni": { "type": "string", "maxLength": 120 },
+        "nomorKamar": { "type": "string", "maxLength": 32 },
+        "periodeTagihan": { "type": "string", "maxLength": 40 },
+        "tanggalPembayaran": { "type": "string", "maxLength": 20 },
+        "nominalPembayaran": { "type": "number" },
+        "metodePembayaran": { "type": "string", "enum": ["transfer", "tunai"] },
+        "buktiPembayaran": { "type": "string", "maxLength": 500 },
+        "statusVerifikasi": { "type": "string", "enum": ["menunggu", "diterima", "ditolak"] },
+        "tanggalVerifikasi": { "type": "string", "maxLength": 30 },
+        "catatanVerifikasi": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["idPembayaran", "idTagihan", "idSewa", "idPenghuni", "namaPenghuni", "nomorKamar", "periodeTagihan", "tanggalPembayaran", "nominalPembayaran", "metodePembayaran", "statusVerifikasi", "createdAt", "updatedAt"]
+    },
+    "LaporanKerusakan": {
+      "title": "LaporanKerusakan",
+      "description": "Laporan kerusakan kamar oleh tenant dan status penanganan oleh owner.",
+      "type": "object",
+      "properties": {
+        "idLaporan": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "idSewa": { "type": "string", "maxLength": 128 },
+        "idPenghuni": { "type": "string", "maxLength": 128 },
+        "namaPenghuni": { "type": "string", "maxLength": 120 },
+        "idKamar": { "type": "string", "maxLength": 128 },
+        "nomorKamar": { "type": "string", "maxLength": 32 },
+        "judulLaporan": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "deskripsi": { "type": "string", "minLength": 5, "maxLength": 1500 },
+        "fotoKerusakan": { "type": "string", "maxLength": 500 },
+        "tanggalLaporan": { "type": "string", "maxLength": 20 },
+        "statusPenanganan": { "type": "string", "enum": ["menunggu", "diproses", "selesai"] },
+        "catatanPenanganan": { "type": "string", "maxLength": 800 },
+        "tanggalSelesai": { "type": "string", "maxLength": 30 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["idLaporan", "idSewa", "idPenghuni", "namaPenghuni", "idKamar", "nomorKamar", "judulLaporan", "deskripsi", "tanggalLaporan", "statusPenanganan", "createdAt", "updatedAt"]
+    },
+    "AktivasiCode": {
+      "title": "AktivasiCode",
+      "description": "Token aktivasi unik berbatas waktu untuk klaim akun tenant.",
+      "type": "object",
+      "properties": {
+        "kode": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "idAkun": { "type": "string", "maxLength": 128 },
+        "idPenghuni": { "type": "string", "maxLength": 128 },
+        "namaPenghuni": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["belum_aktif", "aktif", "nonaktif"] },
+        "aktivasiKadaluarsa": { "type": "string", "format": "date-time" },
+        "claimedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["kode", "idAkun", "idPenghuni", "namaPenghuni", "status", "aktivasiKadaluarsa", "createdAt", "updatedAt"]
+    },
+    "UidToPenghuni": {
+      "title": "UidToPenghuni",
+      "description": "Pemetaan UID Firebase Auth ke ID penghuni dan status akun untuk penegakan aturan list.",
+      "type": "object",
+      "properties": {
+        "firebaseUid": { "type": "string", "maxLength": 128 },
+        "idPenghuni": { "type": "string", "maxLength": 128 },
+        "idAkun": { "type": "string", "maxLength": 128 },
+        "statusAkun": { "type": "string", "enum": ["aktif", "nonaktif"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["firebaseUid", "idPenghuni", "idAkun", "statusAkun", "createdAt", "updatedAt"]
+    },
+    "OwnerLock": {
+      "title": "OwnerLock",
+      "description": "Penanda klaim pertama kali akun Pemilik Kos agar hanya ada satu pengelola utama.",
+      "type": "object",
+      "properties": {
+        "claimed": { "type": "boolean" },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["claimed", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "AdminRegistry": {
+      "title": "AdminRegistry",
+      "description": "Daftar UID Pemilik Kos terverifikasi untuk otorisasi berbasis peran.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "username": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/app_status/owner": {
+      "schema": { "$ref": "#/entities/OwnerLock" },
+      "description": "Penanda status apakah akun Pemilik Kos sudah diklaim."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRegistry" },
+      "description": "Registri UID Pemilik Kos utama."
+    },
+    "/akun/{idAkun}": {
+      "schema": { "$ref": "#/entities/Akun" },
+      "description": "Data akun login dan status aktivasi owner maupun tenant."
+    },
+    "/owner/{idOwner}": {
+      "schema": { "$ref": "#/entities/Owner" },
+      "description": "Profil pemilik atau pengelola kos."
+    },
+    "/penghuni/{idPenghuni}": {
+      "schema": { "$ref": "#/entities/Penghuni" },
+      "description": "Data identitas penghuni kos."
+    },
+    "/kamar/{idKamar}": {
+      "schema": { "$ref": "#/entities/Kamar" },
+      "description": "Daftar unit kamar kos beserta fasilitas dan status."
+    },
+    "/sewa/{idSewa}": {
+      "schema": { "$ref": "#/entities/Sewa" },
+      "description": "Riwayat dan kontrak sewa aktif."
+    },
+    "/tagihan/{idTagihan}": {
+      "schema": { "$ref": "#/entities/Tagihan" },
+      "description": "Daftar tagihan sewa per periode."
+    },
+    "/pembayaran/{idPembayaran}": {
+      "schema": { "$ref": "#/entities/Pembayaran" },
+      "description": "Catatan transaksi pembayaran transfer dan tunai."
+    },
+    "/laporan_kerusakan/{idLaporan}": {
+      "schema": { "$ref": "#/entities/LaporanKerusakan" },
+      "description": "Daftar laporan kerusakan dan status penanganannya."
+    },
+    "/aktivasi_codes/{kode}": {
+      "schema": { "$ref": "#/entities/AktivasiCode" },
+      "description": "Lookup kode aktivasi tunggal berbatas waktu."
+    },
+    "/uid_to_penghuni/{uid}": {
+      "schema": { "$ref": "#/entities/UidToPenghuni" },
+      "description": "Pemetaan satu-satu UID autentikasi ke profil penghuni."
+    }
+  }
+}

@@ -1,0 +1,671 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: default-deny all reads and writes
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'gheaaisyahwindraswari@student.unmul.ac.id' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function hasTenantMapping() {
+      return isSignedIn() && exists(/databases/$(database)/documents/uid_to_penghuni/$(request.auth.uid));
+    }
+
+    function tenantDoc() {
+      return get(/databases/$(database)/documents/uid_to_penghuni/$(request.auth.uid)).data;
+    }
+
+    function isActiveTenant() {
+      return hasTenantMapping() && tenantDoc().statusAkun == 'aktif';
+    }
+
+    function isOptionalString(val, maxLen) {
+      return val == null || (val is string && val.size() <= maxLen);
+    }
+
+    function isRequiredString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // --- Validation Blueprints (Purely Stateless, No existing()/diff()) ---
+
+    function isValidOwnerLock(data) {
+      return data.keys().hasAll(['claimed', 'ownerUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['claimed', 'ownerUid', 'createdAt', 'updatedAt'])
+        && data.claimed == true
+        && isRequiredString(data.ownerUid, 1, 128)
+        && data.ownerUid == request.auth.uid
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminDoc(data) {
+      return data.keys().hasAll(['uid', 'username', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'username', 'createdAt'])
+        && isRequiredString(data.uid, 1, 128)
+        && data.uid == request.auth.uid
+        && isRequiredString(data.username, 3, 64)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAkun(data) {
+      return data.keys().hasAll([
+          'idAkun', 'firebaseUid', 'username', 'passwordHash', 'role',
+          'statusAkun', 'kodeAktivasi', 'aktivasiKadaluarsa', 'tanggalAktivasi',
+          'idPenghuni', 'email', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'idAkun', 'firebaseUid', 'username', 'passwordHash', 'role',
+          'statusAkun', 'kodeAktivasi', 'aktivasiKadaluarsa', 'tanggalAktivasi',
+          'idPenghuni', 'email', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.idAkun)
+        && isOptionalString(data.firebaseUid, 128)
+        && isRequiredString(data.username, 3, 64)
+        && isOptionalString(data.passwordHash, 256)
+        && data.role in ['owner', 'tenant']
+        && data.statusAkun in ['belum_aktif', 'aktif', 'nonaktif']
+        && isOptionalString(data.kodeAktivasi, 64)
+        && (data.aktivasiKadaluarsa == null || data.aktivasiKadaluarsa is timestamp)
+        && (data.tanggalAktivasi == null || data.tanggalAktivasi is timestamp)
+        && isOptionalString(data.idPenghuni, 128)
+        && isOptionalString(data.email, 150)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOwner(data) {
+      return data.keys().hasAll([
+          'idOwner', 'idAkun', 'firebaseUid', 'namaOwner', 'noTelepon', 'alamat', 'email', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'idOwner', 'idAkun', 'firebaseUid', 'namaOwner', 'noTelepon', 'alamat', 'email', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.idOwner)
+        && isValidId(data.idAkun)
+        && isRequiredString(data.firebaseUid, 1, 128)
+        && isRequiredString(data.namaOwner, 2, 120)
+        && isRequiredString(data.noTelepon, 0, 30)
+        && isRequiredString(data.alamat, 0, 300)
+        && isRequiredString(data.email, 3, 150)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPenghuni(data) {
+      return data.keys().hasAll([
+          'idPenghuni', 'idAkun', 'firebaseUid', 'namaPenghuni', 'noTelepon', 'alamat', 'statusPenghuni', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'idPenghuni', 'idAkun', 'firebaseUid', 'namaPenghuni', 'noTelepon', 'alamat', 'statusPenghuni', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.idPenghuni)
+        && isValidId(data.idAkun)
+        && isOptionalString(data.firebaseUid, 128)
+        && isRequiredString(data.namaPenghuni, 2, 120)
+        && isRequiredString(data.noTelepon, 5, 30)
+        && isRequiredString(data.alamat, 3, 300)
+        && data.statusPenghuni in ['calon', 'aktif', 'keluar']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAktivasiCode(data) {
+      return data.keys().hasAll([
+          'kode', 'idAkun', 'idPenghuni', 'namaPenghuni', 'status', 'aktivasiKadaluarsa', 'claimedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'kode', 'idAkun', 'idPenghuni', 'namaPenghuni', 'status', 'aktivasiKadaluarsa', 'claimedByUid', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.kode)
+        && isValidId(data.idAkun)
+        && isValidId(data.idPenghuni)
+        && isRequiredString(data.namaPenghuni, 2, 120)
+        && data.status in ['belum_aktif', 'aktif', 'nonaktif']
+        && data.aktivasiKadaluarsa is timestamp
+        && isOptionalString(data.claimedByUid, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUidMapping(data) {
+      return data.keys().hasAll(['firebaseUid', 'idPenghuni', 'idAkun', 'statusAkun', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['firebaseUid', 'idPenghuni', 'idAkun', 'statusAkun', 'createdAt', 'updatedAt'])
+        && isRequiredString(data.firebaseUid, 1, 128)
+        && isValidId(data.idPenghuni)
+        && isValidId(data.idAkun)
+        && data.statusAkun in ['aktif', 'nonaktif']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidKamar(data) {
+      return data.keys().hasAll([
+          'idKamar', 'nomorKamar', 'hargaSewa', 'fasilitas', 'deskripsi', 'statusKamar',
+          'activeSewaId', 'activePenghuniId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'idKamar', 'nomorKamar', 'hargaSewa', 'fasilitas', 'deskripsi', 'statusKamar',
+          'activeSewaId', 'activePenghuniId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.idKamar)
+        && isRequiredString(data.nomorKamar, 1, 32)
+        && data.hargaSewa is number && data.hargaSewa > 0 && data.hargaSewa <= 100000000
+        && isRequiredString(data.fasilitas, 1, 500)
+        && isRequiredString(data.deskripsi, 0, 1000)
+        && data.statusKamar in ['kosong', 'terisi', 'perbaikan']
+        && isOptionalString(data.activeSewaId, 128)
+        && isOptionalString(data.activePenghuniId, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSewa(data) {
+      return data.keys().hasAll([
+          'idSewa', 'idPenghuni', 'namaPenghuni', 'idKamar', 'nomorKamar', 'hargaSewa',
+          'tanggalMulai', 'tanggalAkhir', 'tanggalJatuhTempo', 'statusSewa', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'idSewa', 'idPenghuni', 'namaPenghuni', 'idKamar', 'nomorKamar', 'hargaSewa',
+          'tanggalMulai', 'tanggalAkhir', 'tanggalJatuhTempo', 'statusSewa', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.idSewa)
+        && isValidId(data.idPenghuni)
+        && isRequiredString(data.namaPenghuni, 2, 120)
+        && isValidId(data.idKamar)
+        && isRequiredString(data.nomorKamar, 1, 32)
+        && data.hargaSewa is number && data.hargaSewa > 0
+        && isRequiredString(data.tanggalMulai, 8, 20)
+        && isRequiredString(data.tanggalAkhir, 8, 20)
+        && data.tanggalJatuhTempo is number && data.tanggalJatuhTempo >= 1 && data.tanggalJatuhTempo <= 31
+        && data.statusSewa in ['aktif', 'selesai', 'dibatalkan']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTagihan(data) {
+      return data.keys().hasAll([
+          'idTagihan', 'idSewa', 'idPenghuni', 'namaPenghuni', 'idKamar', 'nomorKamar',
+          'periodeTagihan', 'tanggalTagihan', 'tanggalJatuhTempo', 'nominal', 'totalDibayar',
+          'sisaTagihan', 'statusTagihan', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'idTagihan', 'idSewa', 'idPenghuni', 'namaPenghuni', 'idKamar', 'nomorKamar',
+          'periodeTagihan', 'tanggalTagihan', 'tanggalJatuhTempo', 'nominal', 'totalDibayar',
+          'sisaTagihan', 'statusTagihan', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.idTagihan)
+        && isValidId(data.idSewa)
+        && isValidId(data.idPenghuni)
+        && isRequiredString(data.namaPenghuni, 2, 120)
+        && isValidId(data.idKamar)
+        && isRequiredString(data.nomorKamar, 1, 32)
+        && isRequiredString(data.periodeTagihan, 3, 40)
+        && isRequiredString(data.tanggalTagihan, 8, 20)
+        && isRequiredString(data.tanggalJatuhTempo, 8, 20)
+        && data.nominal is number && data.nominal > 0
+        && data.totalDibayar is number && data.totalDibayar >= 0 && data.totalDibayar <= data.nominal
+        && data.sisaTagihan is number && data.sisaTagihan >= 0 && data.sisaTagihan <= data.nominal
+        && data.statusTagihan in ['belum_dibayar', 'menunggu_verifikasi', 'lunas', 'terlambat']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPembayaran(data) {
+      return data.keys().hasAll([
+          'idPembayaran', 'idTagihan', 'idSewa', 'idPenghuni', 'namaPenghuni', 'nomorKamar',
+          'periodeTagihan', 'tanggalPembayaran', 'nominalPembayaran', 'metodePembayaran',
+          'buktiPembayaran', 'statusVerifikasi', 'tanggalVerifikasi', 'catatanVerifikasi',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'idPembayaran', 'idTagihan', 'idSewa', 'idPenghuni', 'namaPenghuni', 'nomorKamar',
+          'periodeTagihan', 'tanggalPembayaran', 'nominalPembayaran', 'metodePembayaran',
+          'buktiPembayaran', 'statusVerifikasi', 'tanggalVerifikasi', 'catatanVerifikasi',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.idPembayaran)
+        && isValidId(data.idTagihan)
+        && isValidId(data.idSewa)
+        && isValidId(data.idPenghuni)
+        && isRequiredString(data.namaPenghuni, 2, 120)
+        && isRequiredString(data.nomorKamar, 1, 32)
+        && isRequiredString(data.periodeTagihan, 3, 40)
+        && isRequiredString(data.tanggalPembayaran, 8, 20)
+        && data.nominalPembayaran is number && data.nominalPembayaran > 0
+        && data.metodePembayaran in ['transfer', 'tunai']
+        && isOptionalString(data.buktiPembayaran, 500)
+        && data.statusVerifikasi in ['menunggu', 'diterima', 'ditolak']
+        && isOptionalString(data.tanggalVerifikasi, 30)
+        && isOptionalString(data.catatanVerifikasi, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLaporan(data) {
+      return data.keys().hasAll([
+          'idLaporan', 'idSewa', 'idPenghuni', 'namaPenghuni', 'idKamar', 'nomorKamar',
+          'judulLaporan', 'deskripsi', 'fotoKerusakan', 'tanggalLaporan',
+          'statusPenanganan', 'catatanPenanganan', 'tanggalSelesai', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'idLaporan', 'idSewa', 'idPenghuni', 'namaPenghuni', 'idKamar', 'nomorKamar',
+          'judulLaporan', 'deskripsi', 'fotoKerusakan', 'tanggalLaporan',
+          'statusPenanganan', 'catatanPenanganan', 'tanggalSelesai', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.idLaporan)
+        && isValidId(data.idSewa)
+        && isValidId(data.idPenghuni)
+        && isRequiredString(data.namaPenghuni, 2, 120)
+        && isValidId(data.idKamar)
+        && isRequiredString(data.nomorKamar, 1, 32)
+        && isRequiredString(data.judulLaporan, 3, 140)
+        && isRequiredString(data.deskripsi, 5, 1500)
+        && isOptionalString(data.fotoKerusakan, 500)
+        && isRequiredString(data.tanggalLaporan, 8, 20)
+        && data.statusPenanganan in ['menunggu', 'diproses', 'selesai']
+        && isOptionalString(data.catatanPenanganan, 800)
+        && isOptionalString(data.tanggalSelesai, 30)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Connection check doc
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // One-time owner claim sentinel (no PII)
+    match /app_status/owner {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidOwnerLock(incoming())
+        && !exists(/databases/$(database)/documents/app_status/owner)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/admins/$(request.auth.uid));
+      allow update, delete: if false;
+    }
+
+    // Owner admin bootstrap registry
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && (uid == request.auth.uid || isOwner());
+      allow list: if isOwner();
+      allow create: if isValidId(uid)
+        && isSignedIn()
+        && uid == request.auth.uid
+        && isValidAdminDoc(incoming())
+        && incoming().createdAt == request.time
+        && (
+          (request.auth.token.email == 'gheaaisyahwindraswari@student.unmul.ac.id' && request.auth.token.email_verified == true) ||
+          (
+            !exists(/databases/$(database)/documents/app_status/owner)
+            && existsAfter(/databases/$(database)/documents/app_status/owner)
+            && getAfter(/databases/$(database)/documents/app_status/owner).data.ownerUid == uid
+          )
+        );
+      allow update, delete: if false;
+    }
+
+    // 1. OWNER
+    match /owner/{idOwner} {
+      allow get: if isValidId(idOwner) && isOwner();
+      allow list: if isOwner();
+      allow create: if isValidId(idOwner)
+        && isSignedIn()
+        && isValidOwner(incoming())
+        && incoming().idOwner == idOwner
+        && incoming().firebaseUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isOwner() ||
+          (
+            !exists(/databases/$(database)/documents/app_status/owner)
+            && existsAfter(/databases/$(database)/documents/admins/$(request.auth.uid))
+          )
+        );
+      allow update: if isValidId(idOwner)
+        && isOwner()
+        && isValidOwner(incoming())
+        && incoming().idOwner == existing().idOwner
+        && incoming().idAkun == existing().idAkun
+        && incoming().firebaseUid == existing().firebaseUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['namaOwner', 'noTelepon', 'alamat', 'email', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 2. AKUN
+    match /akun/{idAkun} {
+      allow get: if isValidId(idAkun) && (isOwner() || (isSignedIn() && existing().firebaseUid == request.auth.uid));
+      allow list: if isOwner() || (isSignedIn() && resource.data.firebaseUid == request.auth.uid);
+      allow create: if isValidId(idAkun)
+        && isSignedIn()
+        && isValidAkun(incoming())
+        && incoming().idAkun == idAkun
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isOwner() ||
+          (
+            !exists(/databases/$(database)/documents/app_status/owner)
+            && incoming().firebaseUid == request.auth.uid
+            && incoming().role == 'owner'
+            && existsAfter(/databases/$(database)/documents/admins/$(request.auth.uid))
+          )
+        );
+      allow update: if isValidId(idAkun) && isValidAkun(incoming())
+        && incoming().idAkun == existing().idAkun
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'username', 'passwordHash', 'statusAkun', 'kodeAktivasi', 'aktivasiKadaluarsa', 'firebaseUid', 'email', 'updatedAt'
+          ])) ||
+          (
+            isSignedIn()
+            && existing().role == 'tenant'
+            && existing().statusAkun == 'belum_aktif'
+            && existing().firebaseUid == null
+            && existing().kodeAktivasi is string
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'firebaseUid', 'username', 'passwordHash', 'statusAkun', 'kodeAktivasi', 'tanggalAktivasi', 'email', 'updatedAt'
+            ])
+            && incoming().firebaseUid == request.auth.uid
+            && incoming().statusAkun == 'aktif'
+            && incoming().kodeAktivasi == null
+            && incoming().tanggalAktivasi == request.time
+            && get(/databases/$(database)/documents/aktivasi_codes/$(existing().kodeAktivasi)).data.status == 'belum_aktif'
+            && get(/databases/$(database)/documents/aktivasi_codes/$(existing().kodeAktivasi)).data.aktivasiKadaluarsa > request.time
+            && getAfter(/databases/$(database)/documents/aktivasi_codes/$(existing().kodeAktivasi)).data.status == 'aktif'
+            && getAfter(/databases/$(database)/documents/aktivasi_codes/$(existing().kodeAktivasi)).data.claimedByUid == request.auth.uid
+            && existsAfter(/databases/$(database)/documents/uid_to_penghuni/$(request.auth.uid))
+          )
+        );
+      allow delete: if false;
+    }
+
+    // Activation lookup codes (Tenant can ONLY get exact secret code, never list)
+    match /aktivasi_codes/{kode} {
+      allow get: if isValidId(kode);
+      allow list: if isOwner();
+      allow create: if isValidId(kode)
+        && isOwner()
+        && isValidAktivasiCode(incoming())
+        && incoming().kode == kode
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(kode) && isValidAktivasiCode(incoming())
+        && incoming().kode == existing().kode
+        && incoming().idAkun == existing().idAkun
+        && incoming().idPenghuni == existing().idPenghuni
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'aktivasiKadaluarsa', 'updatedAt'])) ||
+          (
+            isSignedIn()
+            && existing().status == 'belum_aktif'
+            && existing().aktivasiKadaluarsa > request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'claimedByUid', 'updatedAt'])
+            && incoming().status == 'aktif'
+            && incoming().claimedByUid == request.auth.uid
+            && existsAfter(/databases/$(database)/documents/uid_to_penghuni/$(request.auth.uid))
+          )
+        );
+      allow delete: if isValidId(kode) && isOwner();
+    }
+
+    // Mapping UID -> Penghuni + Akun Status (Single-read RBAC helper)
+    match /uid_to_penghuni/{uid} {
+      allow get: if isValidId(uid) && (isOwner() || (isSignedIn() && uid == request.auth.uid));
+      allow list: if isOwner();
+      allow create: if isValidId(uid)
+        && isSignedIn()
+        && uid == request.auth.uid
+        && isValidUidMapping(incoming())
+        && incoming().firebaseUid == request.auth.uid
+        && incoming().statusAkun == 'aktif'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && get(/databases/$(database)/documents/akun/$(incoming().idAkun)).data.statusAkun == 'belum_aktif'
+        && getAfter(/databases/$(database)/documents/akun/$(incoming().idAkun)).data.statusAkun == 'aktif'
+        && getAfter(/databases/$(database)/documents/akun/$(incoming().idAkun)).data.firebaseUid == request.auth.uid;
+      allow update: if isValidId(uid)
+        && isOwner()
+        && isValidUidMapping(incoming())
+        && incoming().firebaseUid == existing().firebaseUid
+        && incoming().idPenghuni == existing().idPenghuni
+        && incoming().idAkun == existing().idAkun
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['statusAkun', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 3. PENGHUNI
+    match /penghuni/{idPenghuni} {
+      allow get: if isValidId(idPenghuni) && (isOwner() || (isSignedIn() && existing().firebaseUid == request.auth.uid));
+      allow list: if isOwner() || (isSignedIn() && resource.data.firebaseUid == request.auth.uid);
+      allow create: if isValidId(idPenghuni)
+        && isOwner()
+        && isValidPenghuni(incoming())
+        && incoming().idPenghuni == idPenghuni
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(idPenghuni) && isValidPenghuni(incoming())
+        && incoming().idPenghuni == existing().idPenghuni
+        && incoming().idAkun == existing().idAkun
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'namaPenghuni', 'noTelepon', 'alamat', 'statusPenghuni', 'firebaseUid', 'updatedAt'
+          ])) ||
+          (
+            isSignedIn()
+            && existing().firebaseUid == null
+            && incoming().firebaseUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['firebaseUid', 'statusPenghuni', 'updatedAt'])
+            && existsAfter(/databases/$(database)/documents/uid_to_penghuni/$(request.auth.uid))
+          ) ||
+          (
+            isActiveTenant()
+            && existing().firebaseUid == request.auth.uid
+            && incoming().firebaseUid == existing().firebaseUid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['namaPenghuni', 'noTelepon', 'alamat', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // 4. KAMAR
+    match /kamar/{idKamar} {
+      allow get: if isValidId(idKamar) && (isOwner() || (isActiveTenant() && existing().activePenghuniId == tenantDoc().idPenghuni));
+      allow list: if isOwner() || (isActiveTenant() && resource.data.activePenghuniId == tenantDoc().idPenghuni);
+      allow create: if isValidId(idKamar)
+        && isOwner()
+        && isValidKamar(incoming())
+        && incoming().idKamar == idKamar
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(idKamar)
+        && isOwner()
+        && isValidKamar(incoming())
+        && incoming().idKamar == existing().idKamar
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'nomorKamar', 'hargaSewa', 'fasilitas', 'deskripsi', 'statusKamar', 'activeSewaId', 'activePenghuniId', 'updatedAt'
+        ]);
+      allow delete: if isValidId(idKamar) && isOwner();
+    }
+
+    // 5. SEWA
+    match /sewa/{idSewa} {
+      allow get: if isValidId(idSewa) && (isOwner() || (isActiveTenant() && existing().idPenghuni == tenantDoc().idPenghuni));
+      allow list: if isOwner() || (isActiveTenant() && resource.data.idPenghuni == tenantDoc().idPenghuni);
+      allow create: if isValidId(idSewa)
+        && isOwner()
+        && isValidSewa(incoming())
+        && incoming().idSewa == idSewa
+        && exists(/databases/$(database)/documents/penghuni/$(incoming().idPenghuni))
+        && exists(/databases/$(database)/documents/kamar/$(incoming().idKamar))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(idSewa)
+        && isOwner()
+        && isValidSewa(incoming())
+        && incoming().idSewa == existing().idSewa
+        && incoming().idPenghuni == existing().idPenghuni
+        && incoming().idKamar == existing().idKamar
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'tanggalMulai', 'tanggalAkhir', 'tanggalJatuhTempo', 'statusSewa', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // 6. TAGIHAN
+    match /tagihan/{idTagihan} {
+      allow get: if isValidId(idTagihan) && (isOwner() || (isActiveTenant() && existing().idPenghuni == tenantDoc().idPenghuni));
+      allow list: if isOwner() || (isActiveTenant() && resource.data.idPenghuni == tenantDoc().idPenghuni);
+      allow create: if isValidId(idTagihan)
+        && isOwner()
+        && isValidTagihan(incoming())
+        && incoming().idTagihan == idTagihan
+        && exists(/databases/$(database)/documents/sewa/$(incoming().idSewa))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(idTagihan) && isValidTagihan(incoming())
+        && incoming().idTagihan == existing().idTagihan
+        && incoming().idSewa == existing().idSewa
+        && incoming().idPenghuni == existing().idPenghuni
+        && incoming().idKamar == existing().idKamar
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'periodeTagihan', 'tanggalTagihan', 'tanggalJatuhTempo', 'nominal', 'totalDibayar', 'sisaTagihan', 'statusTagihan', 'updatedAt'
+          ])) ||
+          (
+            isActiveTenant()
+            && existing().idPenghuni == tenantDoc().idPenghuni
+            && existing().statusTagihan != 'lunas'
+            && incoming().statusTagihan == 'menunggu_verifikasi'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['statusTagihan', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // 7. PEMBAYARAN (Immutable history: delete forbidden)
+    match /pembayaran/{idPembayaran} {
+      allow get: if isValidId(idPembayaran) && (isOwner() || (isActiveTenant() && existing().idPenghuni == tenantDoc().idPenghuni));
+      allow list: if isOwner() || (isActiveTenant() && resource.data.idPenghuni == tenantDoc().idPenghuni);
+      allow create: if isValidId(idPembayaran)
+        && isValidPembayaran(incoming())
+        && incoming().idPembayaran == idPembayaran
+        && exists(/databases/$(database)/documents/tagihan/$(incoming().idTagihan))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner() && (
+            (incoming().metodePembayaran == 'tunai' && incoming().statusVerifikasi == 'diterima') ||
+            (incoming().metodePembayaran == 'transfer' && incoming().statusVerifikasi == 'menunggu' && incoming().buktiPembayaran is string && incoming().buktiPembayaran.size() > 0)
+          )) ||
+          (
+            isActiveTenant()
+            && incoming().idPenghuni == tenantDoc().idPenghuni
+            && incoming().metodePembayaran == 'transfer'
+            && incoming().statusVerifikasi == 'menunggu'
+            && incoming().buktiPembayaran is string
+            && incoming().buktiPembayaran.size() > 0
+            && get(/databases/$(database)/documents/tagihan/$(incoming().idTagihan)).data.idPenghuni == tenantDoc().idPenghuni
+            && incoming().nominalPembayaran <= get(/databases/$(database)/documents/tagihan/$(incoming().idTagihan)).data.sisaTagihan
+          )
+        );
+      allow update: if isValidId(idPembayaran)
+        && isOwner()
+        && isValidPembayaran(incoming())
+        && existing().statusVerifikasi == 'menunggu'
+        && incoming().idPembayaran == existing().idPembayaran
+        && incoming().idTagihan == existing().idTagihan
+        && incoming().idPenghuni == existing().idPenghuni
+        && incoming().nominalPembayaran == existing().nominalPembayaran
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().statusVerifikasi in ['diterima', 'ditolak']
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'statusVerifikasi', 'tanggalVerifikasi', 'catatanVerifikasi', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // 8. LAPORAN_KERUSAKAN (Preserved history: delete forbidden)
+    match /laporan_kerusakan/{idLaporan} {
+      allow get: if isValidId(idLaporan) && (isOwner() || (isActiveTenant() && existing().idPenghuni == tenantDoc().idPenghuni));
+      allow list: if isOwner() || (isActiveTenant() && resource.data.idPenghuni == tenantDoc().idPenghuni);
+      allow create: if isValidId(idLaporan)
+        && isValidLaporan(incoming())
+        && incoming().idLaporan == idLaporan
+        && exists(/databases/$(database)/documents/sewa/$(incoming().idSewa))
+        && incoming().statusPenanganan == 'menunggu'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isOwner() ||
+          (
+            isActiveTenant()
+            && incoming().idPenghuni == tenantDoc().idPenghuni
+            && get(/databases/$(database)/documents/sewa/$(incoming().idSewa)).data.idPenghuni == tenantDoc().idPenghuni
+            && get(/databases/$(database)/documents/sewa/$(incoming().idSewa)).data.statusSewa == 'aktif'
+          )
+        );
+      allow update: if isValidId(idLaporan)
+        && isOwner()
+        && isValidLaporan(incoming())
+        && existing().statusPenanganan != 'selesai'
+        && incoming().idLaporan == existing().idLaporan
+        && incoming().idSewa == existing().idSewa
+        && incoming().idPenghuni == existing().idPenghuni
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'statusPenanganan', 'catatanPenanganan', 'tanggalSelesai', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+  }
+}
